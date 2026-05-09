@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dark Harold</title>
+    <style>
+        body { background: #1a1a1a; color: #ccc; font-family: monospace; padding: 16px; }
+        h1 { color: #b8860b; margin: 0 0 12px; }
+        #ui-log {
+            border: 1px solid #444; padding: 8px; min-height: 60px;
+            max-height: 180px; overflow-y: auto; margin-bottom: 12px;
+        }
+        .controls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+        button {
+            padding: 6px 12px; background: #2a2a2a; color: #ccc;
+            border: 1px solid #555; cursor: pointer;
+        }
+        button:hover { background: #3a3a3a; }
+        label { color: #aaa; font-size: 0.9em; }
+        #save-data {
+            width: 100%; height: 220px; font-family: monospace; font-size: 0.8em;
+            background: #111; color: #0f0; border: 1px solid #444; box-sizing: border-box;
+        }
+        .hint { color: #666; font-size: 0.8em; margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <h1>Dark Harold — Combat Log Test</h1>
+    <div id="ui-log"></div>
+
+    <div class="controls">
+        <button id="btn-start">Start Combat</button>
+        <button id="btn-ai-turn">AI Turn</button>
+        <button id="btn-next-round">Next Round</button>
+        <button id="btn-end">End Combat</button>
+        <button id="btn-save">Save</button>
+        <button id="btn-load">Load</button>
+        <button id="btn-toggle-debug">Toggle combat debug</button>
+    </div>
+
+    <label>Save JSON (includes combatLog):</label><br>
+    <textarea id="save-data" placeholder="Save data will appear here after clicking Save..."></textarea>
+
+    <p class="hint">
+        DevTools: <code>Config.scripting.debugLogShowType.combat = true</code> then trigger AI turns.<br>
+        <code>window.__combatLog</code> holds the same data as structured objects.
+    </p>
+
+    <script type="module">
+        import { Config }              from './src/config.js'
+        import { globalState }         from './src/globalState.js'
+        import { Critter }             from './src/object.js'
+        import { combat, doAITurn }    from './src/combat.js'
+        import { queueAIPacket, processAIPackets } from './src/aiPackets.js'
+        import { saveGame, loadGame }  from './src/saveload.js'
+        import { uiLog }               from './src/ui.js'
+
+        // Initialise the player — globalState.player is null until this runs
+        globalState.player = new Critter('Harold')
+        const enemy = new Critter('Raider')
+
+        document.getElementById('btn-start').onclick = () => {
+            combat.start()
+            uiLog('Combat started.')
+        }
+
+        document.getElementById('btn-ai-turn').onclick = () => {
+            queueAIPacket({ actor: enemy, target: globalState.player, priority: 1 })
+            processAIPackets()
+        }
+
+        document.getElementById('btn-next-round').onclick = () => {
+            combat.nextRound()
+            uiLog(`Round ${globalState.combatRound} begins.`)
+        }
+
+        document.getElementById('btn-end').onclick = () => {
+            combat.end()
+            uiLog('Combat ended.')
+        }
+
+        document.getElementById('btn-save').onclick = () => {
+            document.getElementById('save-data').value = saveGame()
+        }
+
+        document.getElementById('btn-load').onclick = () => {
+            const json = document.getElementById('save-data').value.trim()
+            if (json) {
+                loadGame(json)
+                uiLog(`Loaded save — ${globalState.combatLog.length} log entries restored.`)
+            }
+        }
+
+        document.getElementById('btn-toggle-debug').onclick = () => {
+            const current = Config.scripting.debugLogShowType.combat
+            Config.scripting.debugLogShowType.combat = !current
+            uiLog(`combat debug logging: ${!current}`)
+        }
+    </script>
+</body>
+</html>
